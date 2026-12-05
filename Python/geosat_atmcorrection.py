@@ -1,56 +1,71 @@
+"""Command line: apply an atmospheric correction to GEOSAT image folders.
+
+Usage::
+
+    python geosat_atmcorrection.py --folder PATH --atm-key ARC
+    python geosat_atmcorrection.py --folders PATH --atm-key 6S --geecloud-id ID
+
+The exit code is 0 when every image was corrected or skipped, 1 otherwise.
+"""
+
+import argparse
 import os
 import sys
 
-def group_args(args: list):
-    """Group command line params and its values inside a python dict."""
-    args_dict = {}
-    for arg in args:
-        # Each argument should be '-arg=value'
-        name, value = arg.split('=')
-        args_dict[name] = value
-    
-    return args_dict
+import geosat
+
+
+def parse_args(argv=None):
+    """Read the command-line arguments; return the parser and them."""
+    parser = argparse.ArgumentParser(
+        description='Apply an atmospheric correction to GEOSAT images.')
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument(
+        '--folder', help='one image folder, such as DE2_PM4_L1C_...')
+    source.add_argument(
+        '--folders', help='folder that holds several image folders')
+    parser.add_argument(
+        '--atm-key', required=True, type=str.upper,
+        choices=list(geosat.CORRECTIONS),
+        help='correction. Every one reads the original (DN) image.')
+    parser.add_argument(
+        '--geecloud-id',
+        help='Google Earth Engine cloud project id (needed by 6S)')
+    return parser, parser.parse_args(argv)
+
+
+def image_folders(parser, args):
+    """Return the absolute path of each image folder to correct."""
+    if args.folder is not None:
+        return [os.path.abspath(args.folder)]
+
+    main_folder = os.path.abspath(args.folders)
+    try:
+        names = sorted(os.listdir(main_folder))
+    except OSError as error:
+        parser.error(f'--folders: cannot list {main_folder}: {error}')
+    # Only folders: files such as a log are not image folders
+    paths = [os.path.join(main_folder, name) for name in names]
+    return [path for path in paths if os.path.isdir(path)]
+
+
+def main(argv=None):
+    """Read the command-line arguments and correct each image folder."""
+    parser, args = parse_args(argv)
+
+    all_ok = True
+    for folder in image_folders(parser, args):
+        try:
+            img = geosat.Geosat(folder)
+            print(f'Compute image folder {os.path.basename(folder)}')
+            all_ok &= img.atm_corr(args.atm_key, gee_id=args.geecloud_id)
+        except Exception as error:
+            # Report the real cause, then go on with the next folder
+            all_ok = False
+            print(f'{os.path.basename(folder)}: '
+                  f'{type(error).__name__}: {error}')
+    return 0 if all_ok else 1
+
 
 if __name__ == "__main__":
-    # Check path for atmcorr utils
-    ROOT = os.path.dirname(sys.argv[0])
-    sys.path.append(ROOT)
-    import atmcorr_utils as atm # type: ignore
-
-    # Remove the script path and remain only the custom arguments
-    sys.argv.pop(0)
-    # Save a dictionary with the custom arguments
-    args = group_args(sys.argv)
-
-    # Open images
-    try:
-        main_folder = os.path.dirname(os.path.abspath(args['-folder']))
-        img_folders = [args['-folder']]
-    except:
-        try:
-            main_folder = os.path.abspath(args['-folders'])
-            img_folders = os.listdir(main_folder)
-        except:
-            raise ValueError('The "-folder"/"-folders" param is missing or invalid.')
-    
-    # Perform the correction
-    try:
-        atm_key = args['-atm_key']
-        geecloud_id = args['-geecloud_id'] if '-geecloud_id' in args.keys() else None
-        try:
-            for folder in img_folders:
-                try:
-                    img = atm.Geosat(os.path.join(main_folder, folder))
-                    print(f'Compute image folder {os.path.basename(folder)}')
-                    img.atm_corr(atm_key, **{'gee_id':geecloud_id})
-                except ValueError as ve:
-                    print(ve)
-        except ValueError as ve:
-            print(ve)
-    except:
-        raise ValueError(" ".join([
-            'The "-atm_key" parameters is missing or invalid. Insert one of',
-            'these: [ARC, DOS, COST, 6S]. Note that for DOS, COST and 6S',
-            'corrections you must have an image with the ARC correction',
-            'performed. The 6S correction require the "-geecloud_id" param.'
-        ]))
+    sys.exit(main())
