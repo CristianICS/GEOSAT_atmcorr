@@ -1,11 +1,21 @@
-"""Command line: apply an atmospheric correction to GEOSAT image folders.
+"""Apply an atmospheric correction to GEOSAT image folders.
 
-Usage::
+Command-line interface that corrects every image found in the given
+folder(s) using the selected atmospheric correction method.
+
+Notes
+-----
+The exit code is 0 when every image was corrected or skipped, 1 otherwise.
+
+Examples
+--------
+Correct a single folder::
 
     python geosat_atmcorrection.py --folder PATH --atm-key ARC
-    python geosat_atmcorrection.py --folders PATH --atm-key 6S --geecloud-id ID
 
-The exit code is 0 when every image was corrected or skipped, 1 otherwise.
+Correct several folders using 6S and a Google Earth Engine cloud ID::
+
+    python geosat_atmcorrection.py --folders PATH --atm-key 6S --geecloud-id ID
 """
 
 import argparse
@@ -16,7 +26,20 @@ import geosat
 
 
 def parse_args(argv=None):
-    """Read the command-line arguments; return the parser and them."""
+    """Read the command-line arguments.
+
+    Parameters
+    ----------
+    argv : list of str, optional
+        Arguments to parse. None reads `sys.argv`.
+
+    Returns
+    -------
+    parser : argparse.ArgumentParser
+        The argument parser.
+    args : argparse.Namespace
+        The parsed arguments.
+    """
     parser = argparse.ArgumentParser(
         description='Apply an atmospheric correction to GEOSAT images.')
     source = parser.add_mutually_exclusive_group(required=True)
@@ -35,7 +58,20 @@ def parse_args(argv=None):
 
 
 def image_folders(parser, args):
-    """Return the absolute path of each image folder to correct."""
+    """Return the absolute path of each image folder to correct.
+
+    Parameters
+    ----------
+    parser : argparse.ArgumentParser
+        Parser, used to report an unreadable `--folders`.
+    args : argparse.Namespace
+        Parsed arguments.
+
+    Returns
+    -------
+    list of str
+        Absolute path of each image folder.
+    """
     if args.folder is not None:
         return [os.path.abspath(args.folder)]
 
@@ -50,7 +86,18 @@ def image_folders(parser, args):
 
 
 def main(argv=None):
-    """Read the command-line arguments and correct each image folder."""
+    """Read the command-line arguments and correct each image folder.
+
+    Parameters
+    ----------
+    argv : list of str, optional
+        Arguments to parse. None reads `sys.argv`.
+
+    Returns
+    -------
+    int
+        Exit code: 0 if every image was corrected or skipped, 1 otherwise.
+    """
     parser, args = parse_args(argv)
 
     all_ok = True

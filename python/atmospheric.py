@@ -1,27 +1,38 @@
 """Atmospheric water, ozone and aerosol from Earth Engine."""
 
-import ee  # type: ignore
+import ee
 
 
 class Atmospheric:
-    """
-    atmospheric.py, Sam Murphy (2016-10-26)
+    """Atmospheric water vapour, ozone and AOT from GEE.
 
-    Atmospheric water vapour, ozone and AOT from GEE
+    Based on atmospheric.py, Sam Murphy (2016-10-26).
 
-    Usage
-    H2O = Atmospheric.water(geom,date)
-    O3 = Atmospheric.ozone(geom,date)
-    AOT = Atmospheric.aerosol(geom,date)
-    ALT = Atmospheric.altitude(geom)
+    `get_inputs()` requests all of them, for several scenes, at once.
 
-    get_inputs() requests all of them, for several scenes, at once.
+    Examples
+    --------
+    >>> H2O = Atmospheric.water(geom, date)
+    >>> O3 = Atmospheric.ozone(geom, date)
+    >>> AOT = Atmospheric.aerosol(geom, date)
+    >>> ALT = Atmospheric.altitude(geom)
     """
 
     @staticmethod
     def round_date(date, xhour):
-        """
-        rounds a date of to the closest 'x' hours
+        """Round a date to the closest `xhour` hours.
+
+        Parameters
+        ----------
+        date : ee.Date
+            Date to round.
+        xhour : int
+            Interval, in hours.
+
+        Returns
+        -------
+        ee.Date
+            The rounded date.
         """
         y = date.get('year')
         m = date.get('month')
@@ -32,8 +43,17 @@ class Atmospheric:
 
     @staticmethod
     def round_month(date):
-        """
-        round date to closest month
+        """Round a date to the closest start of a month.
+
+        Parameters
+        ----------
+        date : ee.Date
+            Date to round.
+
+        Returns
+        -------
+        ee.Date
+            The closest start of month.
         """
         # start of THIS month
         m1 = date.fromYMD(date.get('year'), date.get('month'), ee.Number(1))
@@ -50,11 +70,22 @@ class Atmospheric:
 
     @staticmethod
     def water(geom, date):
-        """
-        Water vapour column above target at time of image aquisition.
+        """Water vapour column above the target at image acquisition.
 
-        (Kalnay et al., 1996, The NCEP/NCAR 40-Year Reanalysis Project. Bull.
-        Amer. Meteor. Soc., 77, 437-471)
+        Source: Kalnay et al., 1996, The NCEP/NCAR 40-Year Reanalysis
+        Project. Bull. Amer. Meteor. Soc., 77, 437-471.
+
+        Parameters
+        ----------
+        geom : ee.Geometry
+            Target geometry; its centroid is used.
+        date : ee.Date
+            Acquisition date and time.
+
+        Returns
+        -------
+        ee.Number
+            Water vapour column, in g/cm^2 (Py6S units).
         """
 
         # Point geometry required
@@ -81,14 +112,23 @@ class Atmospheric:
 
     @staticmethod
     def ozone(geom, date):
-        """
-        returns ozone measurement from merged TOMS/OMI dataset
+        """Ozone column above the target.
 
-        OR
+        It comes from the merged TOMS/OMI dataset or, where that has no
+        data, from a fill value (the mean value for that latlon and
+        day-of-year).
 
-        uses our fill value (which is mean value for that latlon and
-        day-of-year)
+        Parameters
+        ----------
+        geom : ee.Geometry
+            Target geometry; its centroid is used.
+        date : ee.Date
+            Acquisition date and time.
 
+        Returns
+        -------
+        ee.Number
+            Ozone column, in atm-cm (Py6S units).
         """
 
         # Point geometry required
@@ -114,16 +154,24 @@ class Atmospheric:
             return ozone
 
         def ozone_fill(centroid, o3_date):
-            """
-            Gets our ozone fill value (i.e. mean value for that doy and
-            latlon)
+            """Get the ozone fill value (mean for that doy and latlon).
 
-            you can see it
-            1) compared to LEDAPS:
-               https://code.earthengine.google.com/8e62a5a66e4920e701813e43c0ecb83e
-            2) as a video:
-               https://www.youtube.com/watch?v=rgqwvMRVguI&feature=youtu.be
+            You can see it compared to LEDAPS:
+            https://code.earthengine.google.com/8e62a5a66e4920e701813e43c0ecb83e
+            or as a video:
+            https://www.youtube.com/watch?v=rgqwvMRVguI&feature=youtu.be
 
+            Parameters
+            ----------
+            centroid : ee.Geometry
+                Target point.
+            o3_date : ee.Date
+                Date rounded to 24 hours.
+
+            Returns
+            -------
+            ee.Number
+                Scalar fill value, in Dobson units.
             """
 
             # ozone fills (i.e. one band per doy)
@@ -165,27 +213,56 @@ class Atmospheric:
 
     @staticmethod
     def aerosol(geom, date):
-        """
-        Aerosol Optical Thickness.
+        """Aerosol Optical Thickness (AOT) at 550 nm.
 
-        try:
-            MODIS Aerosol Product (monthly)
-        except:
-            fill value
+        It comes from the monthly MODIS Aerosol Product or, where that has
+        no data, from a fill value.
+
+        Parameters
+        ----------
+        geom : ee.Geometry
+            Target geometry; its centroid is used.
+        date : ee.Date
+            Acquisition date and time.
+
+        Returns
+        -------
+        ee.Number
+            AOT at 550 nm.
         """
 
         def aerosol_fill(date):
-            """
-            MODIS AOT fill value for this month (i.e. no data gaps)
+            """Return the MODIS AOT fill value for this month (no gaps).
+
+            Parameters
+            ----------
+            date : ee.Date
+                Acquisition date.
+
+            Returns
+            -------
+            ee.Image
+                Image with the band ``AOT_550``.
             """
             return ee.Image('users/samsammurphy/public/AOT_stack') \
                 .select([ee.String('AOT_').cat(date.format('M'))]) \
                 .rename(['AOT_550'])
 
         def aerosol_this_month(date):
-            """
-            MODIS AOT original data product for this month (i.e. some data
-            gaps)
+            """Return the original MODIS AOT product for this month.
+
+            It may have data gaps.
+
+            Parameters
+            ----------
+            date : ee.Date
+                Acquisition date.
+
+            Returns
+            -------
+            ee.Image
+                Image with the band ``AOT_550``; the fill image if the
+                month is missing.
             """
             # image for this month
             img = ee.Image(
@@ -208,8 +285,19 @@ class Atmospheric:
             return img
 
         def get_aot(aot_band, geom):
-            """
-            AOT scalar value for target
+            """Return the AOT scalar value for the target.
+
+            Parameters
+            ----------
+            aot_band : ee.Image
+                Image with the band ``AOT_550``.
+            geom : ee.Geometry
+                Target geometry; its centroid is used.
+
+            Returns
+            -------
+            ee.Number
+                Mean AOT at the centroid.
             """
             return ee.Image(aot_band).reduceRegion(
                 reducer=ee.Reducer.mean(), geometry=geom.centroid()
@@ -230,14 +318,36 @@ class Atmospheric:
 
     @staticmethod
     def altitude(geom):
-        """Mean SRTM elevation (metres) at the target."""
+        """Return the mean SRTM elevation at the target.
+
+        Parameters
+        ----------
+        geom : ee.Geometry
+            Target geometry; its centroid is used.
+
+        Returns
+        -------
+        ee.Number
+            Elevation, in metres.
+        """
         return ee.Image('CGIAR/SRTM90_V4').reduceRegion(
             reducer=ee.Reducer.mean(), geometry=geom.centroid()
         ).get('elevation')
 
 
 def _scene_inputs(scene):
-    """Build, without sending, the request for one scene's 6S inputs."""
+    """Build, without sending, the request for one scene's 6S inputs.
+
+    Parameters
+    ----------
+    scene : dim.Scene
+        Scene of the image, from its .dim file.
+
+    Returns
+    -------
+    ee.Dictionary
+        Keys ``h2o``, ``o3``, ``aot`` and ``alt``.
+    """
     # Center point of the image footprint (EPSG:4326)
     geom = ee.Geometry.Rectangle(scene.bbox).centroid()
     # Acquisition time (UTC), with the hour: water vapour is 6-hourly
@@ -253,10 +363,19 @@ def _scene_inputs(scene):
 def get_inputs(scenes, gee_id):
     """Return the 6S inputs of each scene with a single Earth Engine request.
 
-    :scenes: Scenes of the images, from their .dim files.
-    :gee_id: Cloud project id from which GEE account is linked.
-    :return: One dict per scene, in the same order, with the keys
-        'h2o' (g/cm^2), 'o3' (atm-cm), 'aot' (at 550 nm) and 'alt' (metres).
+    Parameters
+    ----------
+    scenes : list of dim.Scene
+        Scenes of the images, from their .dim files.
+    gee_id : str
+        Cloud project id from which the GEE account is linked.
+
+    Returns
+    -------
+    list of dict
+        One dict per scene, in the same order, with the keys ``'h2o'``
+        (g/cm^2), ``'o3'`` (atm-cm), ``'aot'`` (at 550 nm) and ``'alt'``
+        (metres).
     """
     ee.Initialize(project=gee_id)
     return ee.List([_scene_inputs(scene) for scene in scenes]).getInfo()

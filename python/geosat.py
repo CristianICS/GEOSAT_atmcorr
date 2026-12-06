@@ -22,7 +22,30 @@ LOG_FORMAT = logging.Formatter('%(asctime)s - %(message)s',
 
 
 class Geosat:
-    """Handle GEOSAT image correction process."""
+    """Handle GEOSAT image correction process.
+
+    Parameters
+    ----------
+    folder_path : str
+        Folder of the GEOSAT product, with the MS4 and PAN images and
+        their .dim files.
+
+    Attributes
+    ----------
+    folder : str
+        Absolute path of the folder, without a trailing separator.
+    log_path : str
+        Path of the log file inside the folder.
+    img_names : list of str
+        File names of the original images (MS4 and PAN).
+    scenes : list of dim.Scene
+        Metadata of each image, in the order of `img_names`.
+
+    Raises
+    ------
+    ValueError
+        If the folder or any expected file does not exist.
+    """
 
     def __init__(self, folder_path):
         # Handle GEOSAT image folder. An absolute path without a trailing
@@ -39,20 +62,46 @@ class Geosat:
                        for img in self.img_names]
 
     def test_path(self, path: str):
-        """Check if a path exists."""
+        """Check if a path exists.
+
+        Parameters
+        ----------
+        path : str
+            Path to check.
+
+        Returns
+        -------
+        bool
+            True if the path exists.
+
+        Raises
+        ------
+        ValueError
+            If the path does not exist.
+        """
         if os.path.exists(path):
             return True
         else:
             raise ValueError(f'{path} path cannot be resolved.')
 
     def get_original_images(self):
-        """Write original GEOSAT image names inside the root folder.
+        """Return the original GEOSAT image names inside the root folder.
 
         Folder name:
-        DE2_PM4_L1C_000000_20210629T102606_20210629T102608_DE2_38083_838B
+        ``DE2_PM4_L1C_000000_20210629T102606_20210629T102608_DE2_38083_838B``
 
         Images names:
-        DE2_[MS4|PAN]_L1C_000000_20210629T102606_20210629T102608_DE2_38083_838B
+        ``DE2_[MS4|PAN]_L1C_000000_20210629T102606_20210629T102608_DE2_38083_838B``
+
+        Returns
+        -------
+        list of str
+            File names of the MS4 and PAN images, in this order.
+
+        Raises
+        ------
+        ValueError
+            If any of the images does not exist.
         """
         # Add extension
         mul_img = os.path.basename(self.folder).replace('PM4', 'MS4') + '.tif'
@@ -65,7 +114,23 @@ class Geosat:
         return [mul_img, pan_img]
 
     def get_dim(self, img_path: str):
-        """Retrieve image dim file with the metadata info."""
+        """Retrieve the .dim file with the metadata of an image.
+
+        Parameters
+        ----------
+        img_path : str
+            Image file name, such as the ones in `img_names`.
+
+        Returns
+        -------
+        str
+            Path to the .dim file.
+
+        Raises
+        ------
+        ValueError
+            If the .dim file does not exist.
+        """
         dim_name = os.path.splitext(img_path)[0] + '.dim'
         dim_path = os.path.join(self.folder, dim_name)
         if self.test_path(dim_path):
@@ -73,7 +138,13 @@ class Geosat:
 
     @contextmanager
     def log_to_file(self):
-        """Send the log messages to this folder's log file, then close it."""
+        """Send the log messages to this folder's log file, then close it.
+
+        Yields
+        ------
+        None
+            Context manager; the log file is attached while it is open.
+        """
         handler = logging.FileHandler(self.log_path, delay=True)
         handler.setFormatter(LOG_FORMAT)
         logger.addHandler(handler)
@@ -84,15 +155,33 @@ class Geosat:
             handler.close()
 
     def get_dark_dn(self, img_path, percentile=correction.DARK_PERCENTILE):
-        """Return the dark object DN of each band: {band index: DN}.
+        """Return the dark object DN of each band.
 
-        The DN below which ``percentile`` % of the valid pixels fall. No-data
+        The DN below which `percentile` % of the valid pixels fall. No-data
         and DN 0 (empty borders) are left out, so they never become the
         dark object. A low percentile instead of the minimum keeps a few
         noisy pixels from setting it.
 
         Uses one exact GDAL histogram per band, with a bin for each DN, so
         the image is never loaded whole into memory.
+
+        Parameters
+        ----------
+        img_path : str
+            Path to the original (DN) image.
+        percentile : float, optional
+            Share of the valid pixels darker than the dark object, in
+            percent.
+
+        Returns
+        -------
+        dict of int to int
+            Dark object DN, by band index.
+
+        Raises
+        ------
+        ValueError
+            If a band is not of an integer type or has no valid pixels.
         """
         dark_dn = {}
         with gdal.Open(img_path) as src:
@@ -120,9 +209,19 @@ class Geosat:
 
         The slope and offset apply to the DN image.
 
-        :method: One of CORRECTIONS.
-        :scene: Scene of the image, from its .dim file.
-        :**args: Custom arguments to include inside method's function.
+        Parameters
+        ----------
+        method : Method
+            One of the values of `CORRECTIONS`.
+        scene : dim.Scene
+            Scene of the image, from its .dim file.
+        **args
+            Custom arguments to include inside the method's function.
+
+        Returns
+        -------
+        list of tuple
+            One ``(band index, slope, offset)`` per band.
         """
         coefficients = []
         for band in scene.bands.values():
@@ -141,6 +240,15 @@ class Geosat:
 
         If writing fails, the incomplete output is deleted, so that the
         next run does not take it for a finished image.
+
+        Parameters
+        ----------
+        img_path : str
+            Image to correct.
+        out_path : str
+            Output GeoTIFF.
+        coefficients : list of tuple
+            One ``(input band index, slope, offset)`` per output band.
         """
         try:
             apply_linear(img_path, out_path, coefficients, OUTPUT_TYPE)
@@ -157,9 +265,22 @@ class Geosat:
         already exists is skipped; an image that fails is reported, and
         the next image is still corrected.
 
-        :atm_key: Correction type, one of CORRECTIONS.
-        :**args: Custom arguments. Current only the gee_id param.
-        :return: True if no image failed.
+        Parameters
+        ----------
+        atm_key : str
+            Correction type, one of `CORRECTIONS`.
+        **args
+            Custom arguments. Currently only `gee_id`.
+
+        Returns
+        -------
+        bool
+            True if no image failed.
+
+        Raises
+        ------
+        ValueError
+            If `atm_key` is not a known correction.
         """
         if atm_key not in CORRECTIONS:
             raise ValueError(f'Unknown correction "{atm_key}". Use one of: '
@@ -168,7 +289,20 @@ class Geosat:
             return self._atm_corr(atm_key, **args)
 
     def _atm_corr(self, atm_key: str, **args):
-        """Correct each image; see atm_corr."""
+        """Correct each image; see `atm_corr`.
+
+        Parameters
+        ----------
+        atm_key : str
+            Correction type, one of `CORRECTIONS`.
+        **args
+            Custom arguments. Currently only `gee_id`.
+
+        Returns
+        -------
+        bool
+            True if no image failed.
+        """
         method = CORRECTIONS[atm_key]
         # 6S inputs of every image, fetched once on first use
         atmos = None
@@ -217,13 +351,29 @@ class Geosat:
 
 
 def report(message, level=logging.INFO):
-    """Write a message to the log file and print it."""
+    """Write a message to the log file and print it.
+
+    Parameters
+    ----------
+    message : str
+        Message to write.
+    level : int, optional
+        Logging level of the message.
+    """
     logger.log(level, message)
     print(message)
 
 
 class Method(NamedTuple):
-    """How to run one correction."""
+    """How to run one correction.
+
+    Attributes
+    ----------
+    function : callable
+        Returns ``(slope, offset, logs)`` for one band.
+    from_radiance : bool
+        True if the slope and offset apply to radiance, not DN.
+    """
 
     function: Callable    # returns (slope, offset, logs) for one band
     from_radiance: bool   # slope and offset apply to radiance, not DN
@@ -262,10 +412,16 @@ def apply_linear(img_path, out_path, coefficients, data_type=None):
     A pixel that is no-data in any input band is no-data in every output
     band. GDAL rounds and clips the results to the output data type.
 
-    :img_path: Image to correct.
-    :out_path: Output GeoTIFF.
-    :coefficients: One (input band index, slope, offset) per output band.
-    :data_type: Output type name, such as 'Float32'. None keeps the input
+    Parameters
+    ----------
+    img_path : str
+        Image to correct.
+    out_path : str
+        Output GeoTIFF.
+    coefficients : list of tuple
+        One ``(input band index, slope, offset)`` per output band.
+    data_type : str, optional
+        Output type name, such as ``'Float32'``. None keeps the input
         type.
     """
     with gdal.Open(img_path) as src:

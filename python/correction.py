@@ -5,7 +5,7 @@ function takes one band and its scene, and returns the slope, the offset
 and the log lines of that band.
 
 ARC turns digital numbers (DN) into radiance. DOS, COST and 6S turn
-radiance into reflectance; ``from_dn`` joins them with ARC, so they can
+radiance into reflectance; `from_dn` joins them with ARC, so they can
 be applied to the DN image directly, with no ARC file.
 """
 
@@ -22,6 +22,20 @@ def from_dn(band: Band, slope, offset):
 
     ``slope * (gain * DN + bias) + offset
     = (slope * gain) * DN + (slope * bias + offset)``
+
+    Parameters
+    ----------
+    band : Band
+        Band whose gain and bias (ARC) are used.
+    slope : float
+        Slope of the correction, applied to radiance.
+    offset : float
+        Offset of the correction, applied to radiance.
+
+    Returns
+    -------
+    tuple of float
+        ``(slope, offset)`` to apply to DN.
     """
     return slope * band.gain, slope * band.bias + offset
 
@@ -30,13 +44,27 @@ def _dark_object(band: Band, scene: Scene, dark_dn, tau_z=1.0):
     """Return the values DOS and COST need, from the dark object.
 
     Lhaze = Lmin - L1%, where Lmin is the radiance of the dark object and
-    L1% the radiance of a surface with 1% reflectance (Chavez, 1996):
+    L1% the radiance of a surface with 1% reflectance (Chavez, 1996)::
 
         L1% = 0.01 * ESUN * cos(zenith) * TAUz / (pi * d**2)
 
-    :dark_dn: DN of the dark object of each band (band index -> DN), from
-        the original image.
-    :tau_z: Downward transmittance; 1 for DOS.
+    Parameters
+    ----------
+    band : Band
+        Band to correct.
+    scene : Scene
+        Scene of the image.
+    dark_dn : dict of int to int
+        DN of the dark object of each band (band index -> DN), from the
+        original image.
+    tau_z : float, optional
+        Downward transmittance; 1 for DOS.
+
+    Returns
+    -------
+    dict
+        Keys ``zen_sol_ang``, ``cos_zen``, ``dark_dn``, ``lmin``,
+        ``lhaze`` and ``lone``.
     """
     # Solar zenith angle; math.cos() needs radians
     zen_sol_ang = scene.solar_zenith
@@ -61,7 +89,18 @@ def _dark_object(band: Band, scene: Scene, dark_dn, tau_z=1.0):
 
 
 def _dark_object_logs(dark):
-    """Log lines shared by DOS and COST."""
+    """Return the log lines shared by DOS and COST.
+
+    Parameters
+    ----------
+    dark : dict
+        Values returned by `_dark_object`.
+
+    Returns
+    -------
+    list of str
+        The log lines.
+    """
     return [
         f"[Dark object DN, {DARK_PERCENTILE}% percentile] "
         f"{dark['dark_dn']}",
@@ -72,12 +111,26 @@ def _dark_object_logs(dark):
 
 
 def arc(band: Band, scene: Scene):
-    """
-    Absolute Radiometric Correction (ARC)
-    Formula: L = DN * Gain + Bias
+    """Absolute Radiometric Correction (ARC).
 
-    Returns the slope (Gain) and offset (Bias). Negative radiances are
-    kept: they show pixels where the calibration does not hold.
+    Formula: ``L = DN * Gain + Bias``. Negative radiances are kept: they
+    show pixels where the calibration does not hold.
+
+    Parameters
+    ----------
+    band : Band
+        Band to correct.
+    scene : Scene
+        Scene of the image (not used by ARC).
+
+    Returns
+    -------
+    slope : float
+        Gain.
+    offset : float
+        Bias.
+    logs : list of str
+        Log lines of this band.
     """
     logs = [
         f'<ARC band={band.index}>',
@@ -88,17 +141,30 @@ def arc(band: Band, scene: Scene):
 
 
 def dos(band: Band, scene: Scene, dark_dn):
-    """
-    Compute Dark Object Substraction method (DOS)
+    """Compute the Dark Object Subtraction (DOS) method.
 
-    Formula: REF(BOA) = pi * (L - Lhaze) * d**2 / (ESUN * cos(theta))
-    Lhaze = Lmin - L1%
-    L1% = 0.01 * ESUN * cos(theta) / (pi * d**2), already in radiance.
+    Formula: ``REF(BOA) = pi * (L - Lhaze) * d**2 / (ESUN * cos(theta))``,
+    with ``Lhaze = Lmin - L1%`` and
+    ``L1% = 0.01 * ESUN * cos(theta) / (pi * d**2)``, already in radiance.
 
-    Returns the slope and offset to apply to radiance (L).
+    Parameters
+    ----------
+    band : Band
+        Band to correct.
+    scene : Scene
+        Scene of the image.
+    dark_dn : dict of int to int
+        DN of the dark object of each band (band index -> DN); it is
+        transformed to radiance with ARC.
 
-    :param dark_dn: DN of the dark object of each band (band index -> DN);
-        it is transformed to radiance with ARC.
+    Returns
+    -------
+    slope : float
+        Slope to apply to radiance (L).
+    offset : float
+        Offset to apply to radiance (L).
+    logs : list of str
+        Log lines of this band.
     """
     dark = _dark_object(band, scene, dark_dn)
     d = scene.earth_sun_distance
@@ -116,16 +182,32 @@ def dos(band: Band, scene: Scene, dark_dn):
 
 
 def cost(band: Band, scene: Scene, dark_dn):
-    """
-    Compute COST
-    REF(BOA) = pi * (L - Lhaze) * d**2 / (ESUN * cos(theta) * TAUz)
-    Lhaze = Lmin - L1%
-    L1% = 0.01 * ESUN * cos(theta) * TAUz / (pi * d**2)
+    """Compute the COST method.
 
-    The TAUz is computed by COST method proposed by Chavez (1996), as
+    Formula: ``REF(BOA) = pi * (L - Lhaze) * d**2 / (ESUN * cos(theta) *
+    TAUz)``, with ``Lhaze = Lmin - L1%`` and
+    ``L1% = 0.01 * ESUN * cos(theta) * TAUz / (pi * d**2)``.
+
+    TAUz is computed as in the COST method proposed by Chavez (1996), as
     cos(theta) (Taylor series).
 
-    Returns the slope and offset to apply to radiance (L).
+    Parameters
+    ----------
+    band : Band
+        Band to correct.
+    scene : Scene
+        Scene of the image.
+    dark_dn : dict of int to int
+        DN of the dark object of each band (band index -> DN).
+
+    Returns
+    -------
+    slope : float
+        Slope to apply to radiance (L).
+    offset : float
+        Offset to apply to radiance (L).
+    logs : list of str
+        Log lines of this band.
     """
     # Compute TAUz
     tz = math.radians(scene.solar_zenith)
@@ -164,7 +246,19 @@ def six_s_inputs(scenes, gee_id: str):
     """Fetch the 6S atmospheric inputs of every scene in one request.
 
     Earth Engine is only loaded here, so the other methods don't need it.
-    See atmospheric.get_inputs.
+    See `atmospheric.get_inputs`.
+
+    Parameters
+    ----------
+    scenes : list of Scene
+        Scenes of the images.
+    gee_id : str
+        Google Earth Engine cloud project id.
+
+    Returns
+    -------
+    list of dict
+        One dict of 6S inputs per scene, in the same order.
     """
     from atmospheric import get_inputs
 
@@ -172,24 +266,41 @@ def six_s_inputs(scenes, gee_id: str):
 
 
 def six_s(band: Band, scene: Scene, atmos: dict, is_pan=False):
-    """
-    Compute 6S atmospheric correction model.
+    """Compute the 6S atmospheric correction model.
 
-    Formula: REF(BOA) = pi * (L - Lp) / t * ( Edir + Edif )
+    Formula: ``REF(BOA) = pi * (L - Lp) / (t * (Edir + Edif))``, where:
 
-    Lp = Path radiance
-    t = transmissivity (absorption transmissivity (TAUv?) * scattering
-        transmissivity (TAUz?))
-    Edir = Direct Solar Irradiance (Eo?)
-    Edif = Diffuse solar irradiance (Edown?)
+    - Lp: path radiance.
+    - t: transmissivity (absorption transmissivity (TAUv?) * scattering
+      transmissivity (TAUz?)).
+    - Edir: direct solar irradiance (Eo?).
+    - Edif: diffuse solar irradiance (Edown?).
 
-    Terms follow by ? are the closest approx to 6S formula terms (from
-    Sam Murphy repo) in Chavez 1996 radiance to BOA reflectance function.
+    Terms followed by ? are the closest approximation to the 6S formula
+    terms (from Sam Murphy repo) in Chavez 1996 radiance to BOA
+    reflectance function.
 
     Py6S is only loaded here, so the other methods don't need it.
 
-    :atmos: This scene's atmospheric inputs, from six_s_inputs.
-    :is_pan: When panchromatic image, set different wavelength limits.
+    Parameters
+    ----------
+    band : Band
+        Band to correct.
+    scene : Scene
+        Scene of the image.
+    atmos : dict
+        This scene's atmospheric inputs, from `six_s_inputs`.
+    is_pan : bool, optional
+        When the image is panchromatic, set different wavelength limits.
+
+    Returns
+    -------
+    slope : float
+        Slope to apply to radiance (L).
+    offset : float
+        Offset to apply to radiance (L).
+    logs : list of str
+        Log lines of this band.
     """
     from Py6S import (  # type: ignore
         AeroProfile, AtmosProfile, Geometry, SixS, Wavelength)
