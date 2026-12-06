@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Dimap_Document>
+	<Metadata_Id>
+		<METADATA_FORMAT version="1.1">DIMAP</METADATA_FORMAT>
+		<METADATA_PROFILE>SYNTHETIC</METADATA_PROFILE>
+	</Metadata_Id>
+	<Dataset_Id>
+		<DATASET_NAME>DE2_MS4_L1C_000000_20200615T103000_20200615T103003_DE2_00000_TEST</DATASET_NAME>
+		<COPYRIGHT>Synthetic test data, not a satellite product.</COPYRIGHT>
+	</Dataset_Id>
+	<Production>
+		<DATASET_PRODUCER_NAME>tests/make_synthetic_sample.py</DATASET_PRODUCER_NAME>
+		<PRODUCT_TYPE>L1C</PRODUCT_TYPE>
+	</Production>
+	<Dataset_Frame>
+		<Vertex>
+			<FRAME_X unit="M">440000.0</FRAME_X>
+			<FRAME_Y unit="M">4480000.0</FRAME_Y>
+			<FRAME_LON unit="DEG">-3.7077657852879931</FRAME_LON>
+			<FRAME_LAT unit="DEG">40.4685110452336616</FRAME_LAT>
+		</Vertex>
+		<Vertex>
+			<FRAME_X unit="M">440384.0</FRAME_X>
+			<FRAME_Y unit="M">4480000.0</FRAME_Y>
+			<FRAME_LON unit="DEG">-3.7032364090934271</FRAME_LON>
+			<FRAME_LAT unit="DEG">40.4685386917448682</FRAME_LAT>
+		</Vertex>
+		<Vertex>
+			<FRAME_X unit="M">440384.0</FRAME_X>
+			<FRAME_Y unit="M">4479616.0</FRAME_Y>
+			<FRAME_LON unit="DEG">-3.7032003290740279</FRAME_LON>
+			<FRAME_LAT unit="DEG">40.4650794684719912</FRAME_LAT>
+		</Vertex>
+		<Vertex>
+			<FRAME_X unit="M">440000.0</FRAME_X>
+			<FRAME_Y unit="M">4479616.0</FRAME_Y>
+			<FRAME_LON unit="DEG">-3.7077294729330132</FRAME_LON>
+			<FRAME_LAT unit="DEG">40.4650518253190086</FRAME_LAT>
+		</Vertex>
+	</Dataset_Frame>
+	<Raster_Encoding>
+		<NBITS>16</NBITS>
+		<DATA_TYPE>SHORT</DATA_TYPE>
+		<BYTEORDER>I</BYTEORDER>
+	</Raster_Encoding>
+	<Data_Access>
+		<DATA_FILE_FORMAT>GEOTIFF</DATA_FILE_FORMAT>
+		<Data_File>
+			<DATA_FILE_PATH href="DE2_MS4_L1C_000000_20200615T103000_20200615T103003_DE2_00000_TEST.tif"/>
+		</Data_File>
+	</Data_Access>
+	<Raster_Dimensions>
+		<NCOLS>128</NCOLS>
+		<NROWS>128</NROWS>
+		<NBANDS>4</NBANDS>
+	</Raster_Dimensions>
+	<Image_Interpretation>
+		<Spectral_Band_Info>
+			<BAND_INDEX>1</BAND_INDEX>
+			<BAND_DESCRIPTION>NIR</BAND_DESCRIPTION>
+			<PHYSICAL_GAIN>0.0075</PHYSICAL_GAIN>
+			<PHYSICAL_BIAS>-0.0075</PHYSICAL_BIAS>
+			<PHYSICAL_UNIT>N/A</PHYSICAL_UNIT>
+			<ESUN>1050.0</ESUN>
+		</Spectral_Band_Info>
+		<Spectral_Band_Info>
+			<BAND_INDEX>2</BAND_INDEX>
+			<BAND_DESCRIPTION>RED</BAND_DESCRIPTION>
+			<PHYSICAL_GAIN>0.0120</PHYSICAL_GAIN>
+			<PHYSICAL_BIAS>-0.0120</PHYSICAL_BIAS>
+			<PHYSICAL_UNIT>N/A</PHYSICAL_UNIT>
+			<ESUN>1550.0</ESUN>
+		</Spectral_Band_Info>
+		<Spectral_Band_Info>
+			<BAND_INDEX>3</BAND_INDEX>
+			<BAND_DESCRIPTION>GREEN</BAND_DESCRIPTION>
+			<PHYSICAL_GAIN>0.0135</PHYSICAL_GAIN>
+			<PHYSICAL_BIAS>-0.0135</PHYSICAL_BIAS>
+			<PHYSICAL_UNIT>N/A</PHYSICAL_UNIT>
+			<ESUN>1800.0</ESUN>
+		</Spectral_Band_Info>
+		<Spectral_Band_Info>
+			<BAND_INDEX>4</BAND_INDEX>
+			<BAND_DESCRIPTION>BLUE</BAND_DESCRIPTION>
+			<PHYSICAL_GAIN>0.0150</PHYSICAL_GAIN>
+			<PHYSICAL_BIAS>-0.0150</PHYSICAL_BIAS>
+			<PHYSICAL_UNIT>N/A</PHYSICAL_UNIT>
+			<ESUN>1950.0</ESUN>
+		</Spectral_Band_Info>
+	</Image_Interpretation>
+	<Image_Display>
+		<Band_Display_Order>
+			<RED_CHANNEL>2</RED_CHANNEL>
+			<GREEN_CHANNEL>3</GREEN_CHANNEL>
+			<BLUE_CHANNEL>4</BLUE_CHANNEL>
+		</Band_Display_Order>
+		<Special_Value>
+			<SPECIAL_VALUE_INDEX>0</SPECIAL_VALUE_INDEX>
+			<SPECIAL_VALUE_TEXT>nodata</SPECIAL_VALUE_TEXT>
+		</Special_Value>
+		<Band_Statistics>
+			<BAND_INDEX>1</BAND_INDEX>
+			<STX_STDV>2627.79</STX_STDV>
+			<STX_MEAN>9592.24</STX_MEAN>
+			<STX_MIN>1273.0</STX_MIN>
+			<STX_MAX>12041.0</STX_MAX>
+		</Band_Statistics>
+		<Band_Statistics>
+			<BAND_INDEX>2</BAND_INDEX>
+			<STX_STDV>1646.77</STX_STDV>
+			<STX_MEAN>2555.90</STX_MEAN>
+			<STX_MIN>912.0</STX_MIN>
+			<STX_MAX>6935.0</STX_MAX>
+		</Band_Statistics>
+		<Band_Statistics>
+			<BAND_INDEX>3</BAND_INDEX>
+			<STX_STDV>956.39</STX_STDV>
+			<STX_MEAN>3363.87</STX_MEAN>
+			<STX_MIN>1636.0</STX_MIN>
+			<STX_MAX>6447.0</STX_MAX>
+		</Band_Statistics>
+		<Band_Statistics>
+			<BAND_INDEX>4</BAND_INDEX>
+			<STX_STDV>676.08</STX_STDV>
+			<STX_MEAN>2929.41</STX_MEAN>
+			<STX_MIN>2282.0</STX_MIN>
+			<STX_MAX>5506.0</STX_MAX>
+		</Band_Statistics>
+	</Image_Display>
+	<Dataset_Sources>
+		<Source_Information>
+			<Coordinate_Reference_System>
+				<GEO_TABLES>EPSG</GEO_TABLES>
+				<HORIZONTAL_CS_CODE>EPSG:25830</HORIZONTAL_CS_CODE>
+			</Coordinate_Reference_System>
+			<Scene_Source>
+				<MISSION>Synthetic</MISSION>
+				<IMAGING_DATE>2020-06-15</IMAGING_DATE>
+				<START_TIME>2020-06-15T10:30:00</START_TIME>
+				<STOP_TIME>2020-06-15T10:30:03</STOP_TIME>
+				<VIEWING_ANGLE unit="DEG">10.0</VIEWING_ANGLE>
+				<SUN_ELEVATION unit="DEG">65.0</SUN_ELEVATION>
+				<PIXEL_RESOLUTION_X unit="M">3.0</PIXEL_RESOLUTION_X>
+				<PIXEL_RESOLUTION_Y unit="M">3.0</PIXEL_RESOLUTION_Y>
+				<SUN_AZIMUTH unit="DEG">135.0</SUN_AZIMUTH>
+				<EARTH_SUN_DISTANCE unit="AU">1.016</EARTH_SUN_DISTANCE>
+			</Scene_Source>
+			<Quality_Assessment>
+				<Quality_Parameter>
+					<QUALITY_PARAMETER_DESC>SATELLITE_AZIMUTH</QUALITY_PARAMETER_DESC>
+					<QUALITY_PARAMETER_VALUE>100.0</QUALITY_PARAMETER_VALUE>
+				</Quality_Parameter>
+			</Quality_Assessment>
+		</Source_Information>
+	</Dataset_Sources>
+</Dimap_Document>
