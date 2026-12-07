@@ -16,6 +16,9 @@ naming pattern, because the code uses them to find the images.
 - **Pixels:** UInt16 digital numbers, no-data 0. Fields of soil and
   vegetation, a town, a river and a lake, with mild noise. The top-left
   and bottom-right corners are empty, like the border of a real scene.
+- **Spectra:** each land cover has a top-of-atmosphere reflectance per
+  band, turned into DN with ESUN, the sun geometry and the gain. As in a
+  real scene, NIR has the highest DN but GREEN the highest radiance.
 - **Same ground area:** each MS pixel is the mean of its 4 × 4 PAN block
   (with weights for the PAN band), so the two images agree.
 - **`.dim` files:** only the tags the code reads, plus the size, corners
@@ -30,8 +33,8 @@ naming pattern, because the code uses them to find the images.
 
 | Image | Band | Minimum |
 |---|---|---|
-| MS4 | 1 | 1273 |
-| MS4 | 2 | 912 |
-| MS4 | 3 | 1636 |
-| MS4 | 4 | 2282 |
-| PAN | 1 | 1162 |
+| MS4 | 1 | 1246 |
+| MS4 | 2 | 989 |
+| MS4 | 3 | 1694 |
+| MS4 | 4 | 2453 |
+| PAN | 1 | 1190 |

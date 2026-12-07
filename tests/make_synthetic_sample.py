@@ -80,12 +80,17 @@ PAN_BANDS = {1: ('PAN', 0.0115, 1400.0)}
 # Weight of each MS band (NIR, RED, GREEN, BLUE) in the PAN band.
 PAN_WEIGHTS = np.array([0.40, 0.35, 0.25, 0.0])
 
-# Land cover: digital numbers per MS band (NIR, RED, GREEN, BLUE).
+# Land cover: top-of-atmosphere reflectance per MS band (NIR, RED, GREEN,
+# BLUE), haze included. They become digital numbers through ESUN, the sun
+# geometry and the gain (see `digital_spectra`), as in a real sensor. As
+# in real GEOSAT-2 scenes, the brightest DN is NIR (vegetation), but once
+# ESUN is accounted for the brightest radiance is GREEN (urban roofs):
+# NIR receives much less solar irradiance.
 SPECTRA = {
-    'water': (1400, 1000, 1800, 2500),
-    'vegetation': (11000, 1700, 3000, 2600),
-    'soil': (8500, 5200, 4600, 3700),
-    'urban': (7500, 6800, 6300, 5400),
+    'water': (0.035, 0.030, 0.050, 0.080),
+    'vegetation': (0.320, 0.050, 0.085, 0.075),
+    'soil': (0.260, 0.190, 0.160, 0.130),
+    'urban': (0.250, 0.260, 0.270, 0.230),
 }
 
 ATMOSPHERE = {
@@ -155,6 +160,27 @@ def valid_mask(size):
     return (u + v > 0.25) & (u + v < 1.75)
 
 
+def digital_spectra():
+    """Return the digital numbers of each land cover in `SPECTRA`.
+
+    Inverts the TOA reflectance and the ARC formulas:
+    ``L = REF * ESUN * cos(zenith) / (pi * d**2)`` and
+    ``DN = (L - BIAS) / GAIN``, with ``BIAS = -GAIN``.
+
+    Returns
+    -------
+    dict of str to numpy.ndarray
+        Land cover -> DN per MS band (NIR, RED, GREEN, BLUE), as floats.
+    """
+    zenith = np.radians(90 - SCENE['sun_elevation'])
+    distance = SCENE['earth_sun_distance']
+    scale = np.cos(zenith) / (np.pi * distance ** 2)
+    gain = np.array([band[1] for band in MS_BANDS.values()])
+    esun = np.array([band[2] for band in MS_BANDS.values()])
+    return {name: np.array(reflectance) * esun * scale / gain + 1
+            for name, reflectance in SPECTRA.items()}
+
+
 def radiance_fields(rng):
     """Return the MS image and the PAN image as digital numbers.
 
@@ -181,8 +207,8 @@ def radiance_fields(rng):
     shading = 1 + 0.08 * np.sin(5 * u + 1) * np.cos(4 * v)
 
     fine = np.zeros((len(PAN_WEIGHTS), size, size))
-    for name, spectrum in SPECTRA.items():
-        fine[:, cover == name] = np.array(spectrum)[:, None]
+    for name, spectrum in digital_spectra().items():
+        fine[:, cover == name] = spectrum[:, None]
     fine *= shading * (1 + 0.02 * rng.standard_normal((size, size)))
 
     blocks = fine.reshape(len(PAN_WEIGHTS), MS_SIZE, PAN_SCALE,
@@ -646,6 +672,9 @@ naming pattern, because the code uses them to find the images.
 - **Pixels:** UInt16 digital numbers, no-data 0. Fields of soil and
   vegetation, a town, a river and a lake, with mild noise. The top-left
   and bottom-right corners are empty, like the border of a real scene.
+- **Spectra:** each land cover has a top-of-atmosphere reflectance per
+  band, turned into DN with ESUN, the sun geometry and the gain. As in a
+  real scene, NIR has the highest DN but GREEN the highest radiance.
 - **Same ground area:** each MS pixel is the mean of its 4 × 4 PAN block
   (with weights for the PAN band), so the two images agree.
 - **`.dim` files:** only the tags the code reads, plus the size, corners

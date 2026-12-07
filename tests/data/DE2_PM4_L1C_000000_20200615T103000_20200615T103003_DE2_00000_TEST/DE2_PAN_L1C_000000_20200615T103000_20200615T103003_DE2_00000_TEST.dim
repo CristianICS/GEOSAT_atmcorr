@@ -76,10 +76,10 @@
 		</Special_Value>
 		<Band_Statistics>
 			<BAND_INDEX>1</BAND_INDEX>
-			<STX_STDV>1281.86</STX_STDV>
-			<STX_MEAN>5572.04</STX_MEAN>
-			<STX_MIN>1162.0</STX_MIN>
-			<STX_MAX>7409.0</STX_MAX>
+			<STX_STDV>1706.92</STX_STDV>
+			<STX_MEAN>6479.33</STX_MEAN>
+			<STX_MIN>1190.0</STX_MIN>
+			<STX_MAX>10347.0</STX_MAX>
 		</Band_Statistics>
 	</Image_Display>
 	<Dataset_Sources>
