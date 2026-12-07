@@ -1,0 +1,9 @@
+name: geosat_atmcorr
+channels:
+  - conda-forge
+dependencies:
+  - python>=3.10
+  - gdal>=3.8
+  - py6s
+  - earthengine-api
+  - numpy
