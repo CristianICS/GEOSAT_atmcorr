@@ -65,7 +65,14 @@ def _dark_object(band: Band, scene: Scene, dark_dn, tau_z=1.0):
     dict
         Keys ``zen_sol_ang``, ``cos_zen``, ``dark_dn``, ``lmin``,
         ``lhaze`` and ``lone``.
+
+    Raises
+    ------
+    ValueError
+        If the band has no ESUN in the .dim file.
     """
+    if band.esun is None:
+        raise ValueError(f'band {band.index} has no ESUN in the .dim file.')
     # Solar zenith angle; math.cos() needs radians
     zen_sol_ang = scene.solar_zenith
     cos_zen = math.cos(math.radians(zen_sol_ang))
@@ -188,8 +195,7 @@ def cost(band: Band, scene: Scene, dark_dn):
     TAUz)``, with ``Lhaze = Lmin - L1%`` and
     ``L1% = 0.01 * ESUN * cos(theta) * TAUz / (pi * d**2)``.
 
-    TAUz is computed as in the COST method proposed by Chavez (1996), as
-    cos(theta) (Taylor series).
+    TAUz is cos(theta), as in the COST method proposed by Chavez (1996).
 
     Parameters
     ----------
@@ -209,10 +215,7 @@ def cost(band: Band, scene: Scene, dark_dn):
     logs : list of str
         Log lines of this band.
     """
-    # Compute TAUz
-    tz = math.radians(scene.solar_zenith)
-    tau_z = (1 - (tz**2 / 2) + (tz**4 / (4 * 3 * 2))
-             - (tz**6 / (6 * 5 * 4 * 3 * 2)))
+    tau_z = math.cos(math.radians(scene.solar_zenith))
 
     dark = _dark_object(band, scene, dark_dn, tau_z)
     d = scene.earth_sun_distance
@@ -253,7 +256,7 @@ def six_s_inputs(scenes, gee_id: str):
     scenes : list of Scene
         Scenes of the images.
     gee_id : str
-        Google Earth Engine cloud project id.
+        Google Cloud project ID linked to the Earth Engine account.
 
     Returns
     -------
@@ -276,9 +279,8 @@ def six_s(band: Band, scene: Scene, atmos: dict, is_pan=False):
     - Edir: direct solar irradiance (Eo?).
     - Edif: diffuse solar irradiance (Edown?).
 
-    Terms followed by ? are the closest approximation to the 6S formula
-    terms (from Sam Murphy repo) in Chavez 1996 radiance to BOA
-    reflectance function.
+    Terms marked ? are the closest equivalents in Chavez (1996) of the 6S
+    terms used in Sam Murphy's repository.
 
     Py6S is only loaded here, so the other methods don't need it.
 
@@ -309,7 +311,7 @@ def six_s(band: Band, scene: Scene, atmos: dict, is_pan=False):
     coords = scene.bbox
 
     # 6S object
-    # Core class of Py6S. It allows to define the input parameters,
+    # Core class of Py6S. It defines the input parameters,
     # to run the radiative transfer code and to access the outputs which
     # are required to convert radiance to surface reflectance.
     s = SixS()
@@ -342,10 +344,10 @@ def six_s(band: Band, scene: Scene, atmos: dict, is_pan=False):
 
     # Altitudes. Allows the specification of target and sensor altitudes.
     # Target altitude - Shuttle Radar Topography mission
-    km = atmos['alt'] / 1000  # i.e. Py6S uses units of kilometers
+    km = atmos['alt'] / 1000  # Py6S uses kilometres
     s.altitudes.set_target_custom_altitude(km)
     # https://py6s.readthedocs.io/en/stable/params.html#altitudes
-    s.altitudes.set_sensor_custom_altitude(99)  # 100km is the maximun
+    s.altitudes.set_sensor_custom_altitude(99)  # 100km is the maximum
 
     # Wavelength spectral response, from the band edges
     # https://github.com/robintw/Py6S/blob/master/Py6S/Params/wavelength.py

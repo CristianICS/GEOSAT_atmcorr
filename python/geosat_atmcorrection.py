@@ -1,28 +1,37 @@
 """Apply an atmospheric correction to GEOSAT image folders.
 
-Command-line interface that corrects every image found in the given
-folder(s) using the selected atmospheric correction method.
+Command-line interface that corrects the image folder given, or every
+image folder inside the folder given, using the selected atmospheric
+correction method.
 
 Notes
 -----
+An image folder is a folder whose name holds ``_PM4_``, such as
+``DE2_PM4_L1C_...``. When the path given is not one, its image folders
+are corrected; other files and folders inside it are ignored.
+
 The exit code is 0 when every image was corrected or skipped, 1 otherwise.
 
 Examples
 --------
-Correct a single folder::
+Correct a single image folder::
 
-    python geosat_atmcorrection.py --folder PATH --atm-key ARC
+    python geosat_atmcorrection.py PATH/DE2_PM4_L1C_... --atm-key ARC
 
-Correct several folders using 6S and a Google Earth Engine cloud ID::
+Correct every image folder inside a folder with 6S, using the ID of a
+Google Cloud project linked to Earth Engine::
 
-    python geosat_atmcorrection.py --folders PATH --atm-key 6S --geecloud-id ID
+    python geosat_atmcorrection.py PATH --atm-key 6S --geecloud-id ID
 """
 
 import argparse
-import os
 import sys
+from pathlib import Path
 
 import geosat
+
+# Name pattern of a GEOSAT image folder
+IMAGE_PATTERN = '*_PM4_*'
 
 
 def parse_args(argv=None):
@@ -42,19 +51,34 @@ def parse_args(argv=None):
     """
     parser = argparse.ArgumentParser(
         description='Apply an atmospheric correction to GEOSAT images.')
-    source = parser.add_mutually_exclusive_group(required=True)
-    source.add_argument(
-        '--folder', help='one image folder, such as DE2_PM4_L1C_...')
-    source.add_argument(
-        '--folders', help='folder that holds several image folders')
+    parser.add_argument(
+        'path', type=Path,
+        help='one image folder (DE2_PM4_L1C_...) or a folder that holds '
+             'several image folders')
     parser.add_argument(
         '--atm-key', required=True, type=str.upper,
         choices=list(geosat.CORRECTIONS),
-        help='correction. Every one reads the original (DN) image.')
+        help='atmospheric correction method')
     parser.add_argument(
         '--geecloud-id',
-        help='Google Earth Engine cloud project id (needed by 6S)')
+        help='Google Cloud project ID linked to Earth Engine (needed by 6S)')
     return parser, parser.parse_args(argv)
+
+
+def is_image_folder(path):
+    """Tell whether a path is a GEOSAT image folder.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        Path to test.
+
+    Returns
+    -------
+    bool
+        True if `path` is a folder whose name matches `IMAGE_PATTERN`.
+    """
+    return path.is_dir() and path.match(IMAGE_PATTERN)
 
 
 def image_folders(parser, args):
@@ -63,26 +87,27 @@ def image_folders(parser, args):
     Parameters
     ----------
     parser : argparse.ArgumentParser
-        Parser, used to report an unreadable `--folders`.
+        Parser, used to report a path without image folders.
     args : argparse.Namespace
         Parsed arguments.
 
     Returns
     -------
-    list of str
+    list of pathlib.Path
         Absolute path of each image folder.
     """
-    if args.folder is not None:
-        return [os.path.abspath(args.folder)]
+    path = args.path.absolute()
+    if is_image_folder(path):
+        return [path]
 
-    main_folder = os.path.abspath(args.folders)
     try:
-        names = sorted(os.listdir(main_folder))
+        folders = [p for p in sorted(path.iterdir()) if is_image_folder(p)]
     except OSError as error:
-        parser.error(f'--folders: cannot list {main_folder}: {error}')
-    # Only folders: files such as a log are not image folders
-    paths = [os.path.join(main_folder, name) for name in names]
-    return [path for path in paths if os.path.isdir(path)]
+        parser.error(f'cannot list {path}: {error}')
+    if not folders:
+        parser.error(f'{path} is not an image folder and holds none '
+                     f'(names like {IMAGE_PATTERN})')
+    return folders
 
 
 def main(argv=None):
@@ -104,13 +129,12 @@ def main(argv=None):
     for folder in image_folders(parser, args):
         try:
             img = geosat.Geosat(folder)
-            print(f'Compute image folder {os.path.basename(folder)}')
+            print(f'Correcting {folder.name}')
             all_ok &= img.atm_corr(args.atm_key, gee_id=args.geecloud_id)
         except Exception as error:
             # Report the real cause, then go on with the next folder
             all_ok = False
-            print(f'{os.path.basename(folder)}: '
-                  f'{type(error).__name__}: {error}')
+            print(f'{folder.name}: {type(error).__name__}: {error}')
     return 0 if all_ok else 1
 
 

@@ -1,4 +1,4 @@
-"""Unzip the GEOSAT images downloaded for the first time.
+"""Unzip the GEOSAT images.
 
 Each ``NAME.zip`` file is extracted to a ``NAME`` folder next to it.
 A zip file whose folder already exists is skipped.
@@ -115,7 +115,7 @@ def parse_args(argv=None):
         The parsed arguments.
     """
     parser = argparse.ArgumentParser(
-        description='Unzip the GEOSAT images downloaded for the first time.')
+        description='Unzip the GEOSAT images.')
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument(
         '--zip', help='one zip file, such as DE2_PM4_L1C_....zip')

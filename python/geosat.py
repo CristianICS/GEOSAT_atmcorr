@@ -3,6 +3,7 @@
 import logging
 import os
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Callable, NamedTuple
 
 import numpy as np
@@ -82,7 +83,7 @@ class Geosat:
         if os.path.exists(path):
             return True
         else:
-            raise ValueError(f'{path} path cannot be resolved.')
+            raise ValueError(f'{path} does not exist.')
 
     def get_original_images(self):
         """Return the original GEOSAT image names inside the root folder.
@@ -316,10 +317,9 @@ class Geosat:
             logger.info(f'Init the correction of {img}')
 
             try:
-                # Every correction reads the DN image; DOS, COST and 6S
-                # include ARC in their coefficients.
-                # An existing output is kept: skip only this image
-                img_output = img_path.replace('.tif', f'_{atm_key}.tif')
+                # Skip an image whose output already exists
+                source = Path(img_path)
+                img_output = str(source.with_stem(f'{source.stem}_{atm_key}'))
                 if os.path.exists(img_output):
                     report(f'{os.path.basename(img_output)} already exists. '
                            'Skip this image.', logging.WARNING)
@@ -333,7 +333,7 @@ class Geosat:
                     if atmos is None:
                         atmos = correction.six_s_inputs(self.scenes,
                                                         args.get('gee_id'))
-                    options = dict(is_pan=img.find('PAN') > 0,
+                    options = dict(is_pan='_PAN_' in img,
                                    atmos=atmos[i])
                 elif atm_key in ('DOS', 'COST'):
                     # Dark object of the original (DN) image
@@ -375,8 +375,8 @@ class Method(NamedTuple):
         True if the slope and offset apply to radiance, not DN.
     """
 
-    function: Callable    # returns (slope, offset, logs) for one band
-    from_radiance: bool   # slope and offset apply to radiance, not DN
+    function: Callable
+    from_radiance: bool
 
 
 CORRECTIONS = {

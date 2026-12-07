@@ -51,14 +51,14 @@ class Scene:
         Calibration of each band, by band index.
     """
 
-    start_time: datetime            # UTC
-    sun_elevation: float            # degrees
-    sun_azimuth: float              # degrees
-    earth_sun_distance: float | None  # AU
-    viewing_angle: float | None     # degrees
-    satellite_azimuth: float | None  # degrees
-    bbox: list                      # [NWLONG, NWLAT, SELONG, SELAT], WGS84
-    bands: dict                     # band index -> Band
+    start_time: datetime
+    sun_elevation: float
+    sun_azimuth: float
+    earth_sun_distance: float | None
+    viewing_angle: float | None
+    satellite_azimuth: float | None
+    bbox: list
+    bands: dict
 
     @property
     def solar_zenith(self):
