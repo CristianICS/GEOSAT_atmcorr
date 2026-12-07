@@ -1,6 +1,13 @@
 """Atmospheric water, ozone and aerosol from Earth Engine."""
 
+import warnings
+from datetime import datetime
+
 import ee
+
+# Last image of NCEP_RE/surface_wv: NCEP discontinued the dataset in
+# March 2026 (deprecated in the Earth Engine catalog).
+WATER_VAPOUR_END = datetime(2026, 3, 18)
 
 
 class Atmospheric:
@@ -114,7 +121,7 @@ class Atmospheric:
     def ozone(geom, date):
         """Ozone column above the target.
 
-        It comes from the merged TOMS/OMI dataset or, where that has no
+        It comes from the merged TOMS/MERGED_V4 dataset or, where that has no
         data, from a fill value (the mean value for that latlon and
         day-of-year).
 
@@ -137,7 +144,7 @@ class Atmospheric:
         def ozone_measurement(centroid, o3_date):
 
             # filtered ozone collection
-            ozone_ic = ee.ImageCollection('TOMS/MERGED').filterDate(
+            ozone_ic = ee.ImageCollection('TOMS/MERGED_V4').filterDate(
                 o3_date, o3_date.advance(1, 'month'))
 
             # ozone image
@@ -181,7 +188,7 @@ class Atmospheric:
             # day of year index
             # (NB. index is one less than doy, so no need to +1)
             jan01 = ee.Date.fromYMD(o3_date.get('year'), 1, 1)
-            doy_index = date.difference(jan01, 'day').toInt()
+            doy_index = o3_date.difference(jan01, 'day').toInt()
 
             # day of year image
             fill_image = ee.Image(ozone_fills.get(doy_index))
@@ -271,7 +278,7 @@ class Atmospheric:
                 .first()
             )
 
-            # fill missing month (?)
+            # fill missing month
             img = ee.Algorithms.If(
                 img,
                 # all good
@@ -368,7 +375,7 @@ def get_inputs(scenes, gee_id):
     scenes : list of dim.Scene
         Scenes of the images, from their .dim files.
     gee_id : str
-        Cloud project id from which the GEE account is linked.
+        Google Cloud project ID linked to the Earth Engine account.
 
     Returns
     -------
@@ -376,6 +383,27 @@ def get_inputs(scenes, gee_id):
         One dict per scene, in the same order, with the keys ``'h2o'``
         (g/cm^2), ``'o3'`` (atm-cm), ``'aot'`` (at 550 nm) and ``'alt'``
         (metres).
+
+    Raises
+    ------
+    ValueError
+        If a scene was acquired after the last water vapour image
+        (`WATER_VAPOUR_END`).
     """
+    # Stop before any request: NCEP_RE/surface_wv has no data after this
+    too_late = [scene.start_time for scene in scenes
+                if scene.start_time.replace(tzinfo=None) > WATER_VAPOUR_END]
+    if too_late:
+        raise ValueError(
+            'No water vapour data for images acquired after '
+            f'{WATER_VAPOUR_END:%Y-%m-%d}: the NCEP_RE/surface_wv dataset '
+            'was discontinued in March 2026. Acquisition time(s): '
+            + ', '.join(f'{t:%Y-%m-%d %H:%M:%S}' for t in too_late))
+
     ee.Initialize(project=gee_id)
-    return ee.List([_scene_inputs(scene) for scene in scenes]).getInfo()
+    with warnings.catch_warnings():
+        # Hide the Earth Engine notice that NCEP_RE/surface_wv is deprecated
+        warnings.filterwarnings(
+            'ignore', message=r'(?s).*NCEP_RE/surface_wv',
+            category=DeprecationWarning)
+        return ee.List([_scene_inputs(scene) for scene in scenes]).getInfo()
