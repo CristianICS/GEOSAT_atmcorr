@@ -2,6 +2,8 @@
 author: Cristian Iranzo
 address: Universidad de Zaragoza
 ---
+[![DOI](https://zenodo.org/badge/github/852767833.svg)](https://doi.org/10.5281/zenodo.13694180)
+
 # GEOSAT atmospheric correction tool
 
 > Unofficial tool, not affiliated with or endorsed by GEOSAT.
