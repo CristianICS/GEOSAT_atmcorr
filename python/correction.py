@@ -72,7 +72,7 @@ def _dark_object(band: Band, scene: Scene, dark_dn, tau_z=1.0):
         If the band has no ESUN in the .dim file.
     """
     if band.esun is None:
-        raise ValueError(f'band {band.index} has no ESUN in the .dim file.')
+        raise ValueError(f'{band.label} has no ESUN in the .dim file.')
     # Solar zenith angle; math.cos() needs radians
     zen_sol_ang = scene.solar_zenith
     cos_zen = math.cos(math.radians(zen_sol_ang))
@@ -140,7 +140,7 @@ def arc(band: Band, scene: Scene):
         Log lines of this band.
     """
     logs = [
-        f'<ARC band={band.index}>',
+        f'<ARC band={band.label}>',
         f'[slope] {band.gain}',
         f'[offset] {band.bias}'
     ]
@@ -180,7 +180,7 @@ def dos(band: Band, scene: Scene, dark_dn):
     slope = (math.pi * d**2) / (band.esun * dark['cos_zen'])
     offset = -dark['lhaze'] * slope
     logs = [
-        f'<DOS band={band.index}>',
+        f'<DOS band={band.label}>',
         f'[slope] {slope}',
         f'[offset] {offset}',
         *_dark_object_logs(dark),
@@ -224,7 +224,7 @@ def cost(band: Band, scene: Scene, dark_dn):
     slope = (math.pi * d**2) / (band.esun * dark['cos_zen'] * tau_z)
     offset = -dark['lhaze'] * slope
     logs = [
-        f'<COST band={band.index}>',
+        f'<COST band={band.label}>',
         f'[slope] {slope}',
         f'[offset] {offset}',
         *_dark_object_logs(dark),
@@ -374,7 +374,7 @@ def six_s(band: Band, scene: Scene, atmos: dict, is_pan=False):
     offset = -lp * slope
 
     logs = [
-        f'<6S band={band.index}>',
+        f'<6S band={band.label}>',
         f'[BBOX NWLONG,NWLAT,SELONG,SELAT]{coords}',
         "[6S inputs]", f"H2O: {h2o}", f"O3: {o3}", f"AOT: {aot}",
         f"Altitude: {km}", f"Solar zenith angle: {solar_z}",

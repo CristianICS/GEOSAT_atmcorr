@@ -19,12 +19,20 @@ class Band:
         Physical bias (radiance).
     esun : float or None
         Mean exo-atmospheric solar irradiance of the band, if given.
+    description : str or None
+        Band description (e.g. ``NIR``, ``RED``, ``PAN``), if given.
     """
 
     index: int
     gain: float
     bias: float
     esun: float | None
+    description: str | None = None
+
+    @property
+    def label(self):
+        """str: Band description, or ``band <index>`` if there is none."""
+        return self.description or f'band {self.index}'
 
 
 @dataclass(frozen=True)
@@ -166,7 +174,8 @@ def read_scene(dim_path):
         bands[index] = Band(index=index,
                             gain=_number(info, 'PHYSICAL_GAIN'),
                             bias=_number(info, 'PHYSICAL_BIAS'),
-                            esun=_number(info, 'ESUN'))
+                            esun=_number(info, 'ESUN'),
+                            description=_text(info, 'BAND_DESCRIPTION'))
 
     return Scene(
         start_time=datetime.strptime(_text(doc, 'START_TIME'),
