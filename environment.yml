@@ -7,3 +7,5 @@ dependencies:
   - py6s
   - earthengine-api
   - numpy
+  - rasterio
+  - matplotlib
