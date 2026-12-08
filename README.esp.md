@@ -2,6 +2,8 @@
 autor: Cristian Iranzo
 afiliación: Universidad de Zaragoza
 ---
+[![DOI](https://zenodo.org/badge/github/852767833.svg)](https://doi.org/10.5281/zenodo.13694180)
+
 # Herramienta de corrección atmosférica de imágenes GEOSAT
 
 > Herramienta no oficial, sin vinculación con GEOSAT ni respaldo por su parte.
