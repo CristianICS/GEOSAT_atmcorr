@@ -2,24 +2,26 @@
 author: Cristian Iranzo
 address: Universidad de Zaragoza
 ---
-# GEOSAT Image Processing
+# GEOSAT atmospheric correction tool
 
-[![DOI](https://zenodo.org/badge/852767833.svg)](https://zenodo.org/doi/10.5281/zenodo.13694180)
+> Unofficial tool, not affiliated with or endorsed by GEOSAT.
 
-Apply atmospheric corrections to GEOSAT images. The code is adaptable to all types of images, but it has been developed to work with GEOSAT ones and with the following characteristics:
+Apply atmospheric corrections to GEOSAT images. Developed for GEOSAT-2 images with the following characteristics:
 
-- PM4 or *Bundle*: panchromatic image (1m GSD), and the four bands of the multispectral image (3m GSD).
+- PM4 or *Bundle*: panchromatic image, and the four bands of the multispectral image.
 - Processing level L1C (Ortho): Calibrated and radiometrically corrected scaled ToA radiance, orthorectified and resampled.
 
-| Band | Min $\lambda$ (nm) | Max $\lambda$ (nm) | GSD (m) |
-| ---- | ------------------ | ------------------ | ------- |
-| PAN  | 560                | 900                | 0.75    |
-| BLUE | 466                | 525                | 3       |
-| GREEN| 532                | 599                | 3       |
-| RED  | 640                | 697                | 3       |
-| NIR  | 770                | 892                | 3       |
+| Image | Band index | Band  | Min $\lambda$ (nm) | Max $\lambda$ (nm) | GSD (m) |
+| ----- | ---------- | ----- | ------------------ | ------------------ | ------- |
+| PAN   | 1          | PAN   | 560                | 900                | 0.75    |
+| MS4   | 1          | NIR   | 770                | 892                | 3       |
+| MS4   | 2          | RED   | 640                | 697                | 3       |
+| MS4   | 3          | GREEN | 532                | 599                | 3       |
+| MS4   | 4          | BLUE  | 466                | 525                | 3       |
 
-**Important**: The directory containing the image(s) must maintain the original structure and names of the `tif` and `dim` files:
+The band index is the band's position in the image file (GEOSAT-2 Imagery User Guide). The corrected images keep the same band order.
+
+The directory containing the image(s) **must maintain the original structure** and names of the `tif` and `dim` files:
 
 ```text
 DE2_PM4_L1C_000000_20210629T102606_20210629T102608_DE2_38083_838B
@@ -31,116 +33,94 @@ DE2_PM4_L1C_000000_20210629T102606_20210629T102608_DE2_38083_838B
 
 ## Installation
 
-The code was executed using [miniconda](https://docs.anaconda.com/free/miniconda/index.html) within the following environment:
+First, download the current repository with this line using [git](https://git-scm.com/about):
 
-```text
-conda create -n geosat_atmcorr python py6s earthengine-api gdal -c conda-forge
+```bash
+git clone https://github.com/CristianICS/geosat-atmospheric-correction.git
 ```
 
-The `py6s` and `earthengine-api` modules are specific to the 6S correction.
+Alternatively, it can be downloaded from the GitHub repo with the *Download ZIP* option inside the `Code <>` button.
 
-Once miniconda (or anaconda) is installed, download the two python scripts into the same folder:
+After downloading the repository, which contains the required code, it is recommended to create a virtual environment. The code was tested using a [conda](https://docs.conda.io/projects/conda/en/stable/user-guide/getting-started.html) environment, installed with [miniforge](https://github.com/conda-forge/miniforge) using the following line:
 
-- `atmcorr_utils.py`: Classes and functions to apply the correction.
-- `geosat_atmcorr.py`: Code that generates the corrections.
+```bash
+conda env create -f environment.yml -y
+```
 
-It has been tested with the following versions:
+> You must be inside the repository folder after running the above line.
 
-```text
-earthengine-api=0.1.401 (pyhd8ed1ab_0)
-gdal=3.9.0 (py312hea5013e_2)
-py6s=1.9.2 (pyhd8ed1ab_0)
-python=3.12.3 (h2628c8c_0_cpython)
+The environment must be activated before using the following programs:
+
+```bash
+conda activate geosat_atmcorr
 ```
 
 ## Unzipping files
 
-The GEOSAT images are downloaded in zip folders. To unzip them, execute the following code in python:
+The GEOSAT images are downloaded in zip folders. To unzip them and match the required structure automatically, execute the following program:
 
-```python
-import os
-import zipfile
-
-main_folder = r"F:\GEOSAT\2022"
-
-def unzip(folder):
-    """Unzip folders"""
-    if folder.endswith('.zip'):
-        # Select the location to unzip the folder content
-        unzip_folder_name = os.path.basename(folder).split('.')[0]
-        unzip_folder = os.path.join(os.path.dirname(folder), unzip_folder_name)
-        if not os.path.exists(unzip_folder):
-            # Unzip
-            print(f'Extracting {unzip_folder_name}...')
-            with zipfile.ZipFile(folder, 'r') as zip_ref:
-                zip_ref.extractall(unzip_folder)
-
-# List to save folders with errors in the unzipping process
-exceptions = []
-for folder in os.listdir(main_folder):
-    try:
-        unzip(os.path.join(main_folder, folder))
-    except Exception as ex:
-        exceptions.append(folder)
-        print(ex)
-    
-print('The following folders were badly unzipped:\n', exceptions)
+```bash
+python ./python/unzip.py --zip DE2_PM4_L1C_....zip
 ```
 
-## Applying the correction
+If several GEOSAT compressed images are inside one folder, use:
 
-Use the following commands:
+```bash
+python ./python/unzip.py --folder PATH --remove-zip
+```
 
-- `folder`
+Each `NAME.zip` is extracted to a `NAME/` folder next to it. A zip whose folder already exists is skipped. If an extraction fails, no partial folder is left behind, so the next run tries that zip again. `--zip` and `--folder` can't be used together.
 
-  Directory of the GEOSAT images to correct.
+The exit code is 0 if every zip was extracted or skipped, and 1 otherwise.
 
-- `folders`
+After this command ends, the correction can be applied to the uncompressed files.
 
-  Main directory containing the folders of the GEOSAT images. If this parameter is included instead of `folder`, a loop correction of all the images is executed.
+## Apply the correction
 
-  - It allows for other files that are not image directories, which will be ignored.
+The program `python/geosat_atmcorrection.py` is used to perform the correction. It has the following options:
 
-- `atm_key`
+- `path`
 
-  Atmospheric correction code to use. Choose from `DOS`, `COST`, and `6S`.
+  An image folder, or a folder containing several image folders. Image folders are recognised by `_PM4_` in their name; other files and folders in a parent folder are ignored.
 
-  **Important**: All corrections will require an image in radiance levels, i.e., the resulting product from applying the `ARC` transformation. To apply these, the previous transformation must be executed first, which will create a file with the prefix `<original_imgname>_ARC.tif` in the folder containing the images.
+- `--atm-key`
 
-  ```text
-  python D:\geosat\geosat_atmcorrection.py -folder=D:\geosat\DE2_* -atm_key=ARC
-  ```
+  Atmospheric correction method. Choose from `ARC`, `DOS`, `COST` and `6S`. Every method reads the original DN image directly, so you don't need to run `ARC` first: `DOS`, `COST` and `6S` apply it on the fly.
 
-- `geecloud_id`
+  - `DOS` and `COST`: the dark object is the DN at the 0.1th percentile of the valid pixels of each band (no-data and DN 0 are left out). The bands must be integers.
+  - `6S`: water vapour comes from NCEP (Kalnay et al., 1996), ozone from TOMS/OMI, aerosol optical thickness from MODIS and the target altitude from SRTM, all through Earth Engine. A continental aerosol model is used. Earth Engine and Py6S are only imported when `6S` is used.
+
+- `--geecloud-id`
 
   If the `6S` correction is applied, this command should be used to include the Google Cloud project ID for executing GEE API functions.
 
-  *Note*: You must previously include the `earthengine authenticate` command in the conda console and sign in with the Google account associated with the project ID.
+  *Note*: You must previously run the `earthengine authenticate` command in the console and sign in with the Google account associated with the project ID.
 
-After the correction, a `.log` file is generated with the applied values and the formulas corresponding to the corrections for each band.
+To correct a single image folder:
 
-**Important**: All paths must be absolute (starting from the disk drive), unless the python scripts with the functions are located in the conda environment folder.
-
-**Important**: If the image to be corrected already exists, it will not be overwritten, and the next one will be processed.
-
-*Note*: The code must be run within the environment containing the required packages. In the example provided:
-
-```text
-conda activate geosat_atmcorr
+```bash
+python ./python/geosat_atmcorrection.py PATH/DE2_PM4_L1C_... --atm-key DOS
 ```
 
-*Note*: The Google Cloud account ID can be found in the [Google Cloud Console](https://console.cloud.google.com/?hl=en).
+To correct every image folder inside a folder with 6S, using the ID of a Google Cloud project registered for Earth Engine:
 
-## Examples
-
-```text
-python D:\geosat\geosat_atmcorrection.py -folders=D:\geosat\data -atm_key=6S -geecloud_id=id
+```bash
+python ./python/geosat_atmcorrection.py PATH --atm-key 6S --geecloud-id ID
 ```
+
+*Note*: The Google Cloud project ID can be found in the [Google Cloud Console](https://console.cloud.google.com/?hl=en).
+
+## Outputs
+
+Each corrected image is written next to its input as `<image>_<KEY>.tif` (for example, `DE2_MS4_..._DOS.tif`), as Float32 with DEFLATE compression. A pixel that is no-data in any input band is no-data in every output band. If an output already exists, that image is skipped.
+
+The values applied to each band are written to `atm_correction.log` in each image folder. Each run adds to the end of the log.
+
+The exit code is 0 if every image was corrected or skipped, and 1 otherwise.
 
 ## Pending Tasks
 
-- Functionality to execute 6S with parameters extracted from ground weather stations (without the need for EearthEngine API).
-- Consolidate all functionalities into an executable. Use tools like [PyInstaller](https://pyinstaller.org/en/stable/index.html).
+- Functionality to execute 6S with parameters extracted from ground weather stations (without the need for Earth Engine API).
 
 ## References
 
@@ -150,10 +130,18 @@ Fernández, C., de Castro, C., Garcı́a, L., Calleja, M. E., Niño, R., Fraile,
 
 Fernández, C., De Castro, C., Calleja, M. E., Sousa, R., Niño, R., García, L., Fraile, S., & Molina, I. (2023). GEOSAT 2 Atmospherically Corrected Images: Algorithm Validation. ECRS 2023, 64. <https://doi.org/10.3390/ECRS2023-16296>
 
+GEOSAT. GEOSAT-2 Imagery User Guide. <https://earth.esa.int/eogateway/missions/geosat-2>
+
+Kalnay, E., Kanamitsu, M., Kistler, R., Collins, W., Deaven, D., Gandin, L., Iredell, M., Saha, S., White, G., Woollen, J., Zhu, Y., Chelliah, M., Ebisuzaki, W., Higgins, W., Janowiak, J., Mo, K. C., Ropelewski, C., Wang, J., Leetmaa, A., Reynolds, R., Jenne, R., & Joseph, D. (1996). The NCEP/NCAR 40-Year Reanalysis Project. Bulletin of the American Meteorological Society, 77(3), 437–471.
+
 Mahiny, A. S., & Turner, B. J. (2007). A comparison of four common atmospheric correction methods. Photogrammetric Engineering & Remote Sensing, 73(4), 361–368.
 
 [Murphy, S. & Hård, J. `gee-atmcorr-S2` repository](https://github.com/samsammurphy/gee-atmcorr-S2/tree/master)
- 
+
+Palà V. and Pons X. (1995). Incorporation of Relief in Polynomial Based Geometric Corrections. Photogrammetric Engineering and Remote Sensing, 61(7), 935–944.
+
+Soenen, S. A., Peddle, D. R., & Coburn, C. A. (2005). SCS+C: A modified sun-canopy-sensor topographic correction in forested terrain. IEEE Transactions on Geoscience and Remote Sensing, 43(9), 2148–2159. https://doi.org/10.1109/TGRS.2005.852480
+
 Thuillier, G., Hersé, M., Labs, D., Foujols, T., Peetermans, W., Gillotay, D., Simon, P., & Mandel, H. (2003). The solar spectral irradiance from 200 to 2400 nm as measured by the SOLSPEC spectrometer from the ATLAS and EURECA missions. Solar Physics, 214, 1–22.
 
 Vermote, E. F., Tanré, D., Deuze, J. L., Herman, M., & Morcette, J.-J. (1997). Second simulation of the satellite signal in the solar spectrum, 6S: An overview. IEEE Transactions on Geoscience and Remote Sensing, 35(3), 675–686.
