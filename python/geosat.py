@@ -236,7 +236,8 @@ class Geosat:
             coefficients.append((band.index, slope, offset))
         return coefficients
 
-    def write_corrected(self, img_path, out_path, coefficients):
+    def write_corrected(self, img_path, out_path, coefficients,
+                        descriptions=None):
         """Write the corrected image as Float32.
 
         If writing fails, the incomplete output is deleted, so that the
@@ -250,9 +251,13 @@ class Geosat:
             Output GeoTIFF.
         coefficients : list of tuple
             One ``(input band index, slope, offset)`` per output band.
+        descriptions : list of str or None, optional
+            Description of each output band (e.g. ``NIR``, ``RED``), in
+            the order of `coefficients`.
         """
         try:
-            apply_linear(img_path, out_path, coefficients, OUTPUT_TYPE)
+            apply_linear(img_path, out_path, coefficients, OUTPUT_TYPE,
+                         descriptions)
         except Exception:
             if os.path.exists(out_path):
                 os.remove(out_path)
@@ -341,7 +346,11 @@ class Geosat:
 
                 coefficients = self.get_coefficients(method, scene,
                                                      **options)
-                self.write_corrected(img_path, img_output, coefficients)
+                # Band names from the .dim file (NIR, RED, ...)
+                descriptions = [scene.bands[index].description
+                                for index, _, _ in coefficients]
+                self.write_corrected(img_path, img_output, coefficients,
+                                     descriptions)
             except (ValueError, RuntimeError, OSError) as error:
                 # RuntimeError: GDAL errors
                 all_ok = False
@@ -406,11 +415,14 @@ DEFAULT_NODATA = {
 }
 
 
-def apply_linear(img_path, out_path, coefficients, data_type=None):
+def apply_linear(img_path, out_path, coefficients, data_type=None,
+                 descriptions=None):
     """Write ``slope * pixels + offset`` for each band, block by block.
 
     A pixel that is no-data in any input band is no-data in every output
     band. GDAL rounds and clips the results to the output data type.
+    Each output band gets its description from `descriptions`, or else
+    keeps the one of its input band.
 
     Parameters
     ----------
@@ -423,6 +435,9 @@ def apply_linear(img_path, out_path, coefficients, data_type=None):
     data_type : str, optional
         Output type name, such as ``'Float32'``. None keeps the input
         type.
+    descriptions : list of str or None, optional
+        Description of each output band, in the order of
+        `coefficients`. A missing or None entry keeps the input band's.
     """
     with gdal.Open(img_path) as src:
         bands = [src.GetRasterBand(index) for index, _, _ in coefficients]
@@ -440,6 +455,15 @@ def apply_linear(img_path, out_path, coefficients, data_type=None):
             if out_nodata is not None:
                 for band in out_bands:
                     band.SetNoDataValue(out_nodata)
+
+            # Band descriptions (NIR, RED, ...), else the input band's
+            descriptions = list(descriptions or [])
+            descriptions += [None] * (len(bands) - len(descriptions))
+            for out_band, band, description in zip(out_bands, bands,
+                                                   descriptions):
+                description = description or band.GetDescription()
+                if description:
+                    out_band.SetDescription(description)
 
             block_x, block_y = bands[0].GetBlockSize()
             for y in range(0, src.RasterYSize, block_y):
