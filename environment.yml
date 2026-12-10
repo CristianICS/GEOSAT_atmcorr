@@ -9,3 +9,5 @@ dependencies:
   - numpy
   - rasterio
   - matplotlib
+  - jupyterlab
+  - ipykernel
